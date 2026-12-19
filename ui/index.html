@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DigitAI — From-Scratch NumPy Digit Classifier</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div>
+        <h1>DigitAI</h1>
+        <p class="subtitle">Handwritten Digit Recognition System · Pure Python &amp; NumPy Neural Network</p>
+      </div>
+      <div class="header-right">
+        <nav class="nav-pills" aria-label="Workspace views">
+          <a class="nav-pill active" href="/">Digit Tester</a>
+          <a class="nav-pill" href="/train">Training Visualizer</a>
+        </nav>
+        <div class="header-badges" id="model-badges">
+          <span class="badge">Architecture: <strong id="arch-badge">784 → 128 → 64 → 10</strong></span>
+          <span class="badge accent">Test Accuracy: <strong id="acc-badge">Loading...</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Left Column: Input -->
+      <section class="card">
+        <div class="tabs" role="tablist">
+          <button class="tab active" id="tab-draw" type="button">Draw Digit</button>
+          <button class="tab" id="tab-upload" type="button">Upload Image</button>
+        </div>
+
+        <div id="draw-panel">
+          <div class="canvas-stage">
+            <canvas id="draw-canvas" width="280" height="280" aria-label="Drawing canvas for digit input"></canvas>
+          </div>
+          <div class="control-row">
+            <label class="range-label">
+              Brush
+              <input type="range" id="brush-size" min="10" max="28" value="18" />
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="auto-predict" checked />
+              Live predict
+            </label>
+          </div>
+        </div>
+
+        <div id="upload-panel" class="hidden">
+          <label class="dropzone" id="dropzone" for="file-input">
+            <input type="file" id="file-input" accept="image/*" hidden />
+            <span class="dropzone-title">Click to choose an image or drag &amp; drop</span>
+            <span class="dropzone-hint">PNG, JPG, or BMP containing a single digit (0–9)</span>
+          </label>
+          <div class="control-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="invert-upload" />
+              Invert colors (black digit on white background)
+            </label>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn secondary" id="clear-btn" type="button">Clear</button>
+          <button class="btn secondary" id="sample-btn" type="button">Random MNIST Test</button>
+          <button class="btn primary" id="predict-btn" type="button">Predict Digit</button>
+        </div>
+
+        <div class="preview-box">
+          <canvas id="preview-canvas" width="28" height="28"></canvas>
+          <div class="preview-meta">
+            <strong>28×28 Network Input</strong>
+            <p id="preview-caption">Centered &amp; scaled to match MNIST (784 normalized pixels).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Prediction & Internals -->
+      <section class="card">
+        <h2>Prediction Result</h2>
+        <div class="prediction-hero">
+          <div class="digit-display" id="predicted-digit">–</div>
+          <div class="prediction-info">
+            <div class="confidence-label">Confidence</div>
+            <div class="confidence-value" id="confidence-value">0.0%</div>
+            <div class="sample-truth hidden" id="sample-truth"></div>
+          </div>
+        </div>
+
+        <h3>Softmax Probabilities (0–9)</h3>
+        <div class="prob-list" id="prob-list"></div>
+
+        <h3>Hidden Layer Activations (ReLU)</h3>
+        <div class="hidden-stats" id="hidden-stats">
+          <div class="muted">Draw or load a digit to inspect active neurons.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Section: Training Summary & Plots -->
+    <section class="card metrics-section">
+      <div class="metrics-header">
+        <h2>Training Performance (MNIST)</h2>
+        <div class="metrics-pills" id="metrics-pills"></div>
+      </div>
+      <div class="plots-grid">
+        <figure class="plot-card">
+          <img src="/plots/accuracy_curve.png" alt="Model Accuracy Curve" onerror="this.parentElement.style.display='none'" />
+          <figcaption>Training vs. Validation Accuracy</figcaption>
+        </figure>
+        <figure class="plot-card">
+          <img src="/plots/loss_curve.png" alt="Model Loss Curve" onerror="this.parentElement.style.display='none'" />
+          <figcaption>Training vs. Validation Loss</figcaption>
+        </figure>
+        <figure class="plot-card">
+          <img src="/plots/confusion_matrix.png" alt="Test Confusion Matrix" onerror="this.parentElement.style.display='none'" />
+          <figcaption>Test Set Confusion Matrix (10,000 Images)</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

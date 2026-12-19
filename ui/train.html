@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DigitAI — Interactive Neural Network Training Visualizer</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/train.css" />
+</head>
+<body>
+  <div class="page wide-page">
+    <header class="header">
+      <div>
+        <h1>DigitAI · Training Visualizer</h1>
+        <p class="subtitle">Inspect initial He weights, step through Forward &amp; Backward passes, and watch learning live</p>
+      </div>
+      <div class="header-right">
+        <nav class="nav-pills" aria-label="Workspace views">
+          <a class="nav-pill" href="/">Digit Tester</a>
+          <a class="nav-pill active" href="/train">Training Visualizer</a>
+        </nav>
+        <div class="header-badges">
+          <span class="badge">Step: <strong id="step-badge">0</strong></span>
+          <span class="badge">Epoch: <strong id="epoch-badge">0</strong></span>
+          <span class="badge accent">Val Acc: <strong id="val-acc-badge">–</strong></span>
+          <span class="badge" id="phase-badge-wrap">State: <strong id="phase-badge">Initial Weights</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Simulation & Step Controls -->
+    <section class="card controls-bar">
+      <div class="control-group primary-controls">
+        <button class="btn primary" id="btn-forward" type="button" title="Run forward propagation and check output">
+          Forward Pass →
+        </button>
+        <button class="btn warn-btn" id="btn-backward" type="button" title="Backpropagate error and update weights">
+          ← Backward Pass
+        </button>
+        <button class="btn accent-btn" id="btn-auto" type="button">
+          ▶ Auto Train
+        </button>
+        <button class="btn secondary" id="btn-speed" type="button" title="Cycle simulation speed">
+          Speed: <strong id="speed-label">1x</strong>
+        </button>
+        <label class="checkbox-label pin-toggle" title="Keep the same digit for Forward → Backward → Forward comparison">
+          <input type="checkbox" id="chk-pin-sample" />
+          Pin same sample
+        </label>
+      </div>
+
+      <div class="control-group config-controls">
+        <label class="select-label">
+          Layers
+          <select id="sel-arch">
+            <option value="128,64" selected>784 → 128 → 64 → 10</option>
+            <option value="64,32">784 → 64 → 32 → 10</option>
+            <option value="32,16">784 → 32 → 16 → 10</option>
+          </select>
+        </label>
+        <label class="select-label">
+          LR
+          <select id="sel-lr">
+            <option value="0.05">0.05</option>
+            <option value="0.1" selected>0.10</option>
+            <option value="0.2">0.20</option>
+          </select>
+        </label>
+        <label class="select-label">
+          Batch
+          <select id="sel-batch">
+            <option value="1">1 (SGD)</option>
+            <option value="16">16</option>
+            <option value="32" selected>32</option>
+            <option value="64">64</option>
+          </select>
+        </label>
+        <button class="btn secondary" id="btn-reset" type="button">↺ Reset Weights</button>
+        <button class="btn secondary" id="btn-export" type="button" title="Save current weights for use on the Digit Tester page">
+          Save to Tester
+        </button>
+      </div>
+    </section>
+
+    <!-- Neural Network Topology + Live Sample + Weight Inspector -->
+    <main class="viz-layout">
+      <!-- Left: Current Input & Output Check -->
+      <aside class="card side-card">
+        <h2>Sample &amp; Output Check</h2>
+        <div class="sample-header">
+          <canvas id="sample-canvas" width="28" height="28"></canvas>
+          <div class="sample-stats">
+            <div>Target Label: <strong class="target-pill" id="target-label">–</strong></div>
+            <div>Predicted: <strong id="pred-label">–</strong></div>
+            <div>Confidence: <strong id="pred-conf">–</strong></div>
+          </div>
+        </div>
+
+        <div class="loss-box">
+          <div class="loss-row">
+            <span>Sample Loss</span>
+            <strong id="sample-loss">–</strong>
+          </div>
+          <div class="loss-row">
+            <span>Mini-batch Loss / Acc</span>
+            <strong id="batch-metrics">–</strong>
+          </div>
+          <div class="loss-delta hidden" id="loss-delta-box"></div>
+        </div>
+
+        <h3>Output Softmax &amp; Error (ŷ − y)</h3>
+        <div class="mini-prob-list" id="mini-prob-list"></div>
+      </aside>
+
+      <!-- Center: Interactive Neural Network Architecture -->
+      <section class="card network-card">
+        <div class="network-header">
+          <div>
+            <h2>Network Architecture &amp; Live Weights</h2>
+            <p class="muted small-note">
+              Edges show weight sign &amp; magnitude (<span class="pos-text">blue = positive</span>,
+              <span class="neg-text">red = negative</span>). Click any neuron to inspect its weights.
+            </p>
+          </div>
+          <div class="network-header-actions">
+            <button class="btn view-3d-btn" id="btn-toggle-3d" type="button">
+              ⬡ 3D Detailed Nodes &amp; Weights
+            </button>
+            <div class="legend-pills">
+              <span class="legend-item"><span class="dot pos"></span> +Weight</span>
+              <span class="legend-item"><span class="dot neg"></span> −Weight</span>
+              <span class="legend-item"><span class="dot fwd"></span> Forward</span>
+              <span class="legend-item"><span class="dot bwd"></span> Backward</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="svg-wrapper" id="stage-2d">
+          <svg id="nn-svg" viewBox="0 0 860 470" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+
+        <div class="stage-3d hidden" id="stage-3d">
+          <div class="toolbar-3d">
+            <div class="toolbar-3d-left">
+              <span class="muted small-note">Drag to orbit · Scroll to zoom · Click any 3D node to inspect all its weights</span>
+            </div>
+            <div class="toolbar-3d-right">
+              <label class="select-label">
+                Edges
+                <select id="sel-3d-mode">
+                  <option value="node" selected>Selected Node Weights (All)</option>
+                  <option value="both">Selected Node + Top Network</option>
+                  <option value="network">Top Network Weights Only</option>
+                </select>
+              </label>
+              <label class="range-label small-note">
+                Min |w|
+                <input type="range" id="range-3d-thresh" min="0" max="0.25" step="0.01" value="0.03" />
+              </label>
+              <label class="checkbox-label small-note">
+                <input type="checkbox" id="chk-3d-spin" />
+                Spin
+              </label>
+              <button class="btn secondary small-btn" id="btn-3d-reset-cam" type="button">Reset Camera</button>
+            </div>
+          </div>
+          <canvas id="nn-3d-canvas" width="900" height="520"></canvas>
+          <div class="hud-3d" id="hud-3d">
+            Hover or click any 3D sphere to inspect node activation &amp; incoming/outgoing weights
+          </div>
+        </div>
+
+        <div class="full-layers-bar">
+          <div class="layer-strip-wrap">
+            <div class="strip-title">All Hidden 1 Neurons (ReLU) — click a tile to inspect its 28×28 receptive field</div>
+            <div class="neuron-strip" id="strip-h1"></div>
+          </div>
+          <div class="layer-strip-wrap">
+            <div class="strip-title">All Hidden 2 Neurons (ReLU) — click a tile to inspect incoming weights</div>
+            <div class="neuron-strip" id="strip-h2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Neuron Receptive Field & Weight Matrices -->
+      <aside class="card side-card">
+        <h2>Weight &amp; Gradient Inspector</h2>
+        <div class="inspector-box" id="inspector-box">
+          <div class="inspector-head">
+            <strong id="inspector-title">Hidden 1 · Neuron #0</strong>
+            <span class="badge" id="inspector-bias">Bias: 0.000</span>
+          </div>
+          <div class="rf-row">
+            <canvas id="rf-canvas" width="28" height="28"></canvas>
+            <div class="rf-meta" id="rf-meta">
+              <div class="muted">28×28 incoming weight template (blue = positive, red = negative).</div>
+            </div>
+          </div>
+        </div>
+
+        <h3>Layer Weights &amp; Updates (ΔW)</h3>
+        <div class="weight-table" id="weight-table"></div>
+      </aside>
+    </main>
+
+    <!-- Bottom: Live Accuracy and Loss Curves -->
+    <section class="charts-grid">
+      <div class="card chart-card">
+        <div class="chart-title-row">
+          <h2>Accuracy Curve</h2>
+          <span class="chart-readout" id="acc-readout">Train: – | Val: –</span>
+        </div>
+        <canvas id="acc-chart" width="600" height="240"></canvas>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title-row">
+          <h2>Loss Curve (Cross-Entropy)</h2>
+          <span class="chart-readout" id="loss-readout">Train: – | Val: –</span>
+        </div>
+        <canvas id="loss-chart" width="600" height="240"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <script src="/train3d.js"></script>
+  <script src="/train.js"></script>
+</body>
+</html>
